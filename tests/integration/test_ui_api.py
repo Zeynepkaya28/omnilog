@@ -153,7 +153,7 @@ async def test_event_stream_frames(app: OmniLogApp) -> None:
     client.push_update({"type": "anomaly", "data": {"id": "x"}})
     gen = event_stream(store, client, disconnected, batch_interval=0, heartbeat=0.01, max_batch=2)
     frames = [f async for f in gen]
-    assert frames[0] == "retry: 3000\n\n"
+    assert frames[0].startswith("retry: 3000\n\n:") and len(frames[0]) > 2048  # vekil tamponunu boşaltır
     logs_frame = frames[1]
     assert logs_frame.startswith("event: logs\n")
     payload = json.loads(logs_frame.split("data: ", 1)[1])

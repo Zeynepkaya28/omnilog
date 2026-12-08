@@ -84,7 +84,9 @@ async def event_stream(
     """SSE çerçeveleri üretir. Loglar ``batch_interval`` aralıklarla toplu gönderilir; tarayıcı
     saniyede binlerce olayla boğulmaz. Kaçırılan olay sayısı ``missed`` alanıyla bildirilir."""
     try:
-        yield "retry: 3000\n\n"
+        # Vekil sunucular (ör. Netlify) küçük ilk parçayı tamponda bekletebilir; 2 KB yorum satırı
+        # akışı hemen açar, böylece panel "Canlı" durumuna gecikmeden geçer.
+        yield "retry: 3000\n\n:" + " " * 2048 + "\n\n"
         while not await is_disconnected():
             try:
                 await asyncio.wait_for(client.wakeup.wait(), timeout=heartbeat)
