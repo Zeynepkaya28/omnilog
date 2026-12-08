@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>OmniLog · Anomaliler</title>
+  <link rel="stylesheet" href="/ui/static/app.css">
+  <script type="module" src="/ui/static/anomalies.js"></script>
+</head>
+<body>
+  <div class="shell">
+    <main class="main" id="main">
+      <div class="tiles" id="anomaly-tiles"></div>
+      <section class="sect">
+        <header class="sect-head"><span class="sect-no">01</span><div><h2>Tespit edilen anomaliler</h2><p class="subtle">Satıra tıklayınca örnek loglar ve teslim ayrıntısı açılır.</p></div></header>
+        <table class="data-table">
+          <thead><tr><th class="col-time">Zaman</th><th>Önem</th><th>Tür</th><th>Kaynak</th><th class="num">Gözlenen / eşik</th><th>Uyarı durumu</th></tr></thead>
+          <tbody id="anomaly-rows"></tbody>
+        </table>
+        <div class="empty" id="anomaly-empty">Henüz anomali yok. Eşikler aşıldığında burada görünecek.</div>
+      </section>
+      <section class="sect">
+        <header class="sect-head"><span class="sect-no">02</span><div><h2>Dead-letter kuyruğu</h2><p class="subtle">Tüm denemeler tükendikten sonra teslim edilemeyen uyarılar.</p></div></header>
+        <table class="data-table">
+          <thead><tr><th class="col-time">Zaman</th><th>Kanal</th><th>Anomali</th><th class="num">Deneme</th><th>Hata</th></tr></thead>
+          <tbody id="dlq-rows"></tbody>
+        </table>
+        <div class="empty" id="dlq-empty">Dead-letter kuyruğu boş.</div>
+      </section>
+    </main>
+  </div>
+</body>
+</html>

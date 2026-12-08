@@ -1,0 +1,11 @@
+# Render Blueprint: GitHub reposunu Render'a bağlayınca bu dosyayı okuyup demoyu kurar.
+# Her push'ta yeniden dağıtılır. Panel: https://<servis-adı>.onrender.com/ui/
+services:
+  - type: web
+    name: omnilog-demo
+    runtime: docker
+    plan: free
+    dockerfilePath: ./docker/Dockerfile.demo
+    dockerContext: .
+    healthCheckPath: /health
+    autoDeploy: true

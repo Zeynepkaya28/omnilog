@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>OmniLog · Canlı loglar</title>
+  <link rel="stylesheet" href="/ui/static/app.css">
+  <script type="module" src="/ui/static/logs.js"></script>
+</head>
+<body>
+  <div class="shell">
+    <main class="main" id="main">
+      <form class="filters glass-card" id="log-filters" autocomplete="off">
+        <label>Kaynak
+          <select id="f-source"><option value="">Tümü</option></select>
+        </label>
+        <label>En düşük seviye
+          <select id="f-level">
+            <option value="">Tümü</option>
+            <option>DEBUG</option><option>INFO</option><option>WARN</option><option>ERROR</option><option>FATAL</option>
+          </select>
+        </label>
+        <label class="grow">Mesajda ara
+          <input id="f-text" type="search" placeholder="ör. timeout" maxlength="200">
+        </label>
+        <button class="btn" type="button" id="f-pause" aria-pressed="false">Duraklat</button>
+        <button class="ghost-btn" type="button" id="f-clear">Temizle</button>
+      </form>
+      <div class="level-strip" id="level-strip" aria-label="Görünen olayların seviye dağılımı"></div>
+      <section class="sect">
+        <table class="data-table logs-table">
+          <thead><tr><th class="col-time">Zaman</th><th class="col-level">Seviye</th><th class="col-source">Kaynak</th><th>Mesaj</th></tr></thead>
+          <tbody id="log-rows"></tbody>
+        </table>
+        <div class="empty" id="log-empty">Henüz log yok. <code>POST /ingest</code> ile göndermeye başlayın.</div>
+      </section>
+    </main>
+  </div>
+</body>
+</html>

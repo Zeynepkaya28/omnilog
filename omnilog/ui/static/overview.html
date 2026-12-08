@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>OmniLog · Genel bakış</title>
+  <link rel="stylesheet" href="/ui/static/app.css">
+  <script type="module" src="/ui/static/overview.js"></script>
+</head>
+<body>
+  <div class="shell">
+    <main class="main" id="main">
+      <div class="hero-row">
+        <div class="readout">
+          <div class="label">İşlenen olay / sn</div>
+          <div class="hero-value" id="hero-rate">–</div>
+          <div class="subtle" id="hero-sub">son 5 saniyenin ortalaması</div>
+        </div>
+        <div class="readout">
+          <div class="label">Ingest kuyruğu</div>
+          <div class="queue-figure"><span id="queue-depth">–</span><span class="subtle" id="queue-cap"></span></div>
+          <div class="meter" id="queue-meter" role="meter" aria-label="Kuyruk doluluğu" aria-valuemin="0" aria-valuemax="100">
+            <div class="meter-fill" id="queue-fill"></div>
+          </div>
+          <div class="subtle" id="queue-note">Kuyruk dolarsa HTTP 429 döner.</div>
+        </div>
+      </div>
+
+      <div class="tiles" id="tiles"></div>
+
+      <section class="sect">
+        <header class="sect-head"><span class="sect-no">01</span><div><h2>Olay hızı</h2><p class="subtle">olay/sn, son 5 dakika</p></div><div class="chart-tools"><div class="legend" id="rate-legend"></div><button class="ghost-btn small" type="button" data-table-toggle="rate">Tablo</button></div></header>
+        <div class="chart" id="rate-chart"></div>
+        <div class="table-view" id="rate-table" hidden></div>
+      </section>
+
+      <div class="two-col">
+        <section class="sect">
+          <header class="sect-head"><span class="sect-no">02</span><div><h2>Kaynağa göre işlenen</h2><p class="subtle">başlangıçtan beri, ilk 12 kaynak</p></div><button class="ghost-btn small" type="button" data-table-toggle="sources">Tablo</button></header>
+          <div class="chart" id="sources-chart"></div>
+          <div class="table-view" id="sources-table" hidden></div>
+        </section>
+        <section class="sect">
+          <header class="sect-head"><span class="sect-no">03</span><div><h2>Seviye dağılımı</h2><p class="subtle">panelin gördüğü işlenmiş olaylar</p></div><button class="ghost-btn small" type="button" data-table-toggle="levels">Tablo</button></header>
+          <div class="chart" id="levels-chart"></div>
+          <div class="table-view" id="levels-table" hidden></div>
+        </section>
+      </div>
+
+      <section class="sect">
+        <header class="sect-head"><span class="sect-no">04</span><div><h2>Düşürülen olaylar</h2><p class="subtle">Nedene göre. <code>queue_full</code> artıyorsa kuyruk kapasitesini ya da worker sayısını yükseltin.</p></div></header>
+        <div id="drops"></div>
+      </section>
+    </main>
+  </div>
+</body>
+</html>

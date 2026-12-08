@@ -1,0 +1,44 @@
+# OmniLog örnek yapılandırması. Gizli değerler YALNIZCA ortam değişkenlerinden okunur.
+sources:
+  - id: payment-api
+    format: json
+  - id: legacy-billing
+    format: csv
+    csv_columns: [timestamp, level, service, message]
+  - id: edge-routers
+    format: syslog
+
+pipeline:
+  - filter: { min_level: INFO, sample: { DEBUG: 0.1 } }
+  - mask: { rules: [password, token, credit_card, email, tckn, iban], mode: partial }
+  - enrich: { environment: prod }
+  - anomaly:
+      detectors:
+        - threshold: { level: ERROR, count: 50, window_seconds: 60 }
+        - rate_spike: { sigma: 3, window_seconds: 60, history: 30 }
+
+alerts:
+  cooldown_seconds: 300
+  routes:
+    - severity: CRITICAL
+      channels: [slack, email]
+    - severity: WARNING
+      channels: [slack]
+  channels:
+    slack: { webhook_url: ${SLACK_WEBHOOK_URL} }
+    email: { smtp_host: ${SMTP_HOST}, to: [oncall@example.com] }
+    webhook: { url: ${ALERT_WEBHOOK_URL}, secret: ${WEBHOOK_SECRET} }
+
+# --- Aşağıdakiler isteğe bağlıdır (varsayılanlarıyla gösterilmiştir) ---
+ingest:
+  queue_size: 10000
+  workers: 1
+  http: { host: 0.0.0.0, port: 8080 }
+  syslog: { enabled: true, udp_port: 5514, tcp_port: 5514 }
+  # files:
+  #   - { path: /var/log/app/app.log, source_id: payment-api }
+engine:
+  failure_mode: fail_open   # veya fail_closed
+logging:
+  level: INFO
+plugins: []

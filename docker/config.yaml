@@ -1,0 +1,34 @@
+# docker-compose demosu: tüm kanallar sahte alıcılara (mock-receiver, mailpit) gider.
+sources:
+  - id: payment-api
+    format: json
+  - id: legacy-billing
+    format: csv
+    csv_columns: [timestamp, level, service, message]
+  - id: edge-routers
+    format: syslog
+
+pipeline:
+  - filter: { min_level: INFO, sample: { DEBUG: 0.1 } }
+  - mask: { rules: [password, token, credit_card, email, tckn, iban], mode: partial }
+  - enrich: { environment: prod }
+  - anomaly:
+      detectors:
+        - threshold: { level: ERROR, count: 50, window_seconds: 60 }
+        - rate_spike: { sigma: 3, window_seconds: 60, history: 30 }
+
+alerts:
+  cooldown_seconds: 300
+  routes:
+    - severity: CRITICAL
+      channels: [slack, email, webhook]
+    - severity: WARNING
+      channels: [slack]
+  channels:
+    slack: { webhook_url: ${SLACK_WEBHOOK_URL} }
+    email: { smtp_host: ${SMTP_HOST}, smtp_port: 1025, to: [oncall@example.com] }
+    webhook: { url: ${ALERT_WEBHOOK_URL}, secret: ${WEBHOOK_SECRET} }
+  dead_letter: { path: /tmp/omnilog-dead-letters.jsonl }
+
+ingest:
+  syslog: { enabled: true, udp_port: 5514, tcp_port: 5514 }

@@ -1,0 +1,38 @@
+# Canlı demo (tek kapsayıcı): örnek trafik içeride üretilir, uyarılar içerideki sahte alıcıya gider.
+# Gizli değerler examples/demo.py tarafından her açılışta rastgele üretilir; repoda hiçbiri yok.
+sources:
+  - id: payment-api
+    format: json
+  - id: legacy-billing
+    format: csv
+    csv_columns: [timestamp, level, service, message]
+  - id: edge-routers
+    format: syslog
+
+pipeline:
+  - filter: { min_level: INFO, sample: { DEBUG: 0.1 } }
+  - mask: { rules: [password, token, credit_card, email, tckn, iban], mode: partial }
+  - enrich: { environment: demo }
+  - anomaly:
+      detectors:
+        - threshold: { level: ERROR, count: 50, window_seconds: 60 }
+        - rate_spike: { sigma: 3, window_seconds: 60, history: 30 }
+
+alerts:
+  cooldown_seconds: 120
+  routes:
+    - severity: CRITICAL
+      channels: [slack, webhook]
+    - severity: WARNING
+      channels: [slack]
+  channels:
+    slack: { webhook_url: ${SLACK_WEBHOOK_URL} }
+    webhook: { url: ${ALERT_WEBHOOK_URL}, secret: ${WEBHOOK_SECRET} }
+  retry: { max_attempts: 3, base_delay_seconds: 0.5, timeout_seconds: 3 }
+  dead_letter: { max_items: 100 }
+
+ingest:
+  syslog: { enabled: true, udp_port: 5514, tcp_port: null }
+
+ui:
+  enabled: true

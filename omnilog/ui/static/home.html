@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>OmniLog · Ana sayfa</title>
+  <link rel="stylesheet" href="/ui/static/app.css">
+  <script type="module" src="/ui/static/home.js"></script>
+</head>
+<body>
+  <div class="shell">
+    <main class="main" id="main">
+      <section class="hero" aria-labelledby="hero-title">
+        <canvas class="water" id="water" aria-hidden="true"></canvas>
+        <div class="hero-copy">
+          <h1 id="hero-title" class="sr-only">OmniLog</h1>
+          <p class="sr-only">Loglar akar, anomaliler yüzeye çıkar.</p>
+          <div class="hero-actions">
+            <a class="btn btn-lg" href="/ui/overview">Genel bakışa git</a>
+            <a class="glass-btn btn-lg" href="/ui/logs">Canlı loglar</a>
+          </div>
+          <p class="hero-hint" id="hero-hint">İmleci suyun üzerinde gezdirin, dokunun.</p>
+        </div>
+        <div class="hero-status glass-chip" id="hero-status" role="status"></div>
+      </section>
+
+      <section class="home-section" aria-labelledby="pulse-title">
+        <div class="section-head">
+          <h2 id="pulse-title">Canlı nabız</h2>
+          <p class="subtle">Son 2 dakika · damlalar anomali</p>
+        </div>
+        <div class="seismo glass-card">
+          <canvas class="seismo-canvas" id="seismo" role="img" aria-label="Son iki dakikanın saniyelik işleme hızı. Anomaliler damla işaretiyle gösterilir."></canvas>
+          <div class="seismo-readout" id="pulse" role="status"></div>
+        </div>
+      </section>
+
+      <section class="home-section" aria-labelledby="modules-title">
+        <div class="section-head">
+          <h2 id="modules-title">Modüller</h2>
+          <p class="subtle">Her biri kendi sayfasında.</p>
+        </div>
+        <div class="module-grid" id="modules"></div>
+      </section>
+
+      <section class="home-section" aria-labelledby="recent-title">
+        <div class="section-head">
+          <h2 id="recent-title">Son anomaliler</h2>
+          <a class="link-arrow" href="/ui/anomalies">Tümünü gör</a>
+        </div>
+        <div class="card recent-card"><ul class="recent-list" id="recent"></ul></div>
+      </section>
+    </main>
+  </div>
+</body>
+</html>

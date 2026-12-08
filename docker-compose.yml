@@ -1,0 +1,39 @@
+# Demo: OmniLog + örnek log üreticisi + sahte Slack/webhook alıcısı + Mailpit (SMTP).
+#   cp .env.example .env && docker compose up --build
+#   Uyarılar:  docker compose logs -f mock-receiver   |   E-postalar: http://localhost:8025
+services:
+  omnilog:
+    build: .
+    env_file: .env
+    ports:
+      - "8080:8080"
+      - "5514:5514/udp"
+      - "5514:5514/tcp"
+    depends_on: [mock-receiver, mailpit]
+
+  mock-receiver:
+    build: .
+    entrypoint: ["uvicorn", "examples.mock_receiver:app", "--host", "0.0.0.0", "--port", "9000"]
+    environment:
+      WEBHOOK_SECRET: ${WEBHOOK_SECRET}
+    ports:
+      - "9000:9000"
+
+  mailpit:
+    image: axllent/mailpit:latest
+    ports:
+      - "8025:8025"
+
+  log-generator:
+    build: .
+    entrypoint:
+      - python
+      - examples/log_generator.py
+      - --url=http://omnilog:8080
+      - --syslog-host=omnilog
+      - --scenario=both
+      - --duration=60
+    depends_on:
+      omnilog:
+        condition: service_healthy
+    restart: "no"
