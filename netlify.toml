@@ -1,0 +1,6 @@
+# Netlify: panel sayfaları Netlify'dan sunulur, veriler Render'daki OmniLog sunucusundan gelir.
+# Önce Render demosunu kurun (render.yaml). Render adresi https://omnilog-demo.onrender.com
+# değilse Netlify'da OMNILOG_API_URL ortam değişkenini o adrese ayarlayıp yeniden dağıtın.
+[build]
+  command = "sh scripts/netlify-build.sh"
+  publish = "dist"

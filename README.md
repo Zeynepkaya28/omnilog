@@ -98,6 +98,15 @@ docker run --rm -p 8080:8080 omnilog-demo   # aynısı kapsayıcıda
 `https://<servis-adı>.onrender.com/ui/` adresinde açılır. Ücretsiz plan 15 dakika boşta kalınca
 uyur; ilk ziyarette yaklaşık bir dakikada uyanır ve bellekteki veriler sıfırdan başlar.
 
+[![Netlify'a dağıt](https://www.netlify.com/img/deploy/button.svg)](https://app.netlify.com/start/deploy?repository=https://github.com/Zeynepkaya28/omnilog)
+
+**Netlify'dan sunmak:** Netlify Python sunucusunu çalıştıramaz, ama paneli sunabilir. Kökteki
+`netlify.toml`, `scripts/netlify-build.sh` ile panel sayfalarını statik site olarak yayınlar ve
+`/api/*` isteklerini Netlify'ın vekil yönlendirmesiyle Render'daki sunucuya aktarır; tarayıcı için
+her şey tek adresten gelir. Önce Render demosunu kurun, sonra yukarıdaki düğmeyle Netlify'a alın.
+Render adresiniz `https://omnilog-demo.onrender.com` değilse Netlify'da `OMNILOG_API_URL` ortam
+değişkenini o adrese ayarlayıp yeniden dağıtın.
+
 > Demo herkese açıktır: panelde kimlik doğrulama yoktur ve `/ingest` ucuna herkes log
 > gönderebilir. Yalnızca örnek veriyle kullanın; gerçek loglarınızı bu kurulumla göndermeyin.
 > Webhook imza anahtarı her açılışta rastgele üretilir, repoda gizli değer yoktur.
