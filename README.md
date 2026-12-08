@@ -4,6 +4,9 @@ Uygulamalardan, sunuculardan ve cihazlardan log toplayan; ayrıştıran, filtrel
 maskeleyen, zenginleştiren ve anomali yakaladığında Slack / e-posta / imzalı webhook ile uyarı
 gönderen asyncio tabanlı bir log motoru.
 
+**Canlı demo:** [omnilog-pkzj.netlify.app](https://omnilog-pkzj.netlify.app) — örnek trafikle çalışan panel
+(ücretsiz sunucu uykudaysa ilk açılış 30–60 sn sürebilir).
+
 - Python 3.11+, `mypy --strict` temiz
 - 175 test, %98.9 satır kapsamı (hedef %85)
 - Tek çekirdekte ~5.700–6.000 olay/sn (tam pipeline, maskeleme dahil; bkz. [Performans](#performans))
