@@ -91,7 +91,9 @@ docker build -f docker/Dockerfile.demo -t omnilog-demo .
 docker run --rm -p 8080:8080 omnilog-demo   # aynısı kapsayıcıda
 ```
 
-**Render'a almak:** Render panelinde *New → Blueprint* deyip bu repoyu seçin; kökteki
+[![Render'a dağıt](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/Zeynepkaya28/omnilog)
+
+**Render'a almak:** yukarıdaki düğmeye basın ya da Render panelinde *New → Blueprint* deyip bu repoyu seçin; kökteki
 `render.yaml` demoyu ücretsiz planda kurar ve her push'ta yeniden dağıtır. Panel
 `https://<servis-adı>.onrender.com/ui/` adresinde açılır. Ücretsiz plan 15 dakika boşta kalınca
 uyur; ilk ziyarette yaklaşık bir dakikada uyanır ve bellekteki veriler sıfırdan başlar.
