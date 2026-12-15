@@ -573,3 +573,26 @@ body.sheet {
 .channel-list li[data-state="open"]::before { animation: ch-alarm 1.6s ease-in-out infinite; }
 @keyframes ch-alarm { 50% { box-shadow: 0 0 18px 4px color-mix(in srgb, var(--ch) 80%, transparent); } }
 @media (prefers-reduced-motion: reduce) { .channel-list li[data-state="open"]::before { animation: none; } }
+
+/* Tablo kartları: tablolar cam bir kartın içinde, arkasında sayfanın modül renginde ışıma. */
+body[data-module="overview"] { --tglow: #257de0; }
+body[data-module="logs"] { --tglow: #0e9488; }
+body[data-module="anomalies"] { --tglow: #7c5cff; }
+body[data-module="config"] { --tglow: #475bd8; }
+.sheet .data-table, .sheet .table-view {
+  background:
+    radial-gradient(520px 120px at 0% 0%, color-mix(in srgb, var(--tglow, var(--accent)) 10%, transparent), transparent 70%),
+    var(--glass-card);
+  border: 1px solid color-mix(in srgb, var(--tglow, var(--accent)) 30%, var(--border)); border-radius: 12px;
+  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.6) inset, 0 0 40px -12px color-mix(in srgb, var(--tglow, var(--accent)) 45%, transparent);
+  -webkit-backdrop-filter: blur(9px); backdrop-filter: blur(9px);
+}
+:root[data-theme="dark"] .sheet .data-table, :root[data-theme="dark"] .sheet .table-view {
+  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.07) inset, 0 0 44px -12px color-mix(in srgb, var(--tglow, var(--accent)) 65%, transparent);
+}
+.sheet .data-table { border-collapse: separate; border-spacing: 0; overflow: hidden; }
+.sheet .data-table th { background: transparent; }
+.sheet .data-table td:first-child, .sheet .data-table th:first-child { padding-left: 14px; }
+/* Kaydırılabilir kutudaki tablo: ışık kutuya verilir, içteki tablo düz kalır. */
+.sheet .table-view { margin-top: 8px; }
+.sheet .table-view .data-table { background: transparent; border: 0; border-radius: 0; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
