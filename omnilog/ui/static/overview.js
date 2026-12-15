@@ -92,7 +92,7 @@ function renderChannels(channels) {
     const ch = channels[name];
     const c = ch.circuit;
     const look = c ? CIRCUIT[c.state] || CIRCUIT.closed : { cls: "muted", text: "Devre kesici yok" };
-    box.append(el("li", null, el("div", { class: "channel-row" }, [
+    box.append(el("li", { "data-state": c ? c.state : "none" }, el("div", { class: "channel-row" }, [
       el("div", null, [el("div", { class: "step-name", text: name + " · " + ch.type }), el("div", { class: "subtle", text: circuitNote(c) + (ch.queued ? " · kuyrukta " + nf0.format(ch.queued) : "") })]),
       el("span", { class: "badge " + look.cls, text: look.text }),
     ])));

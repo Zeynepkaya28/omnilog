@@ -547,3 +547,29 @@ body.sheet {
 .channel-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .channel-row .badge { flex-shrink: 0; }
 .layer-chain { font: 12px var(--mono); margin-top: 2px; }
+
+/* Bildirim kanalları: her satır durumunun rengiyle aydınlanır (yeşil kapalı, sarı yarı açık, kırmızı açık). */
+.channel-list li { --ch: var(--status-good); }
+.channel-list li[data-state="half_open"] { --ch: var(--status-warning); }
+.channel-list li[data-state="open"] { --ch: var(--status-critical); }
+.channel-list li[data-state="none"] { --ch: var(--accent); }
+.sheet .channel-list li {
+  position: relative; overflow: hidden; padding-left: 18px; border-radius: 12px;
+  border-color: color-mix(in srgb, var(--ch) 38%, var(--border));
+  background:
+    radial-gradient(420px 90px at 0% 0%, color-mix(in srgb, var(--ch) 16%, transparent), transparent 70%),
+    var(--glass-card);
+  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.08) inset, 0 0 34px -10px color-mix(in srgb, var(--ch) 60%, transparent);
+  transition: box-shadow 0.25s ease;
+}
+.sheet .channel-list li:hover { box-shadow: 0 1px 0 rgba(255, 255, 255, 0.08) inset, 0 0 46px -6px color-mix(in srgb, var(--ch) 70%, transparent); }
+/* Soldaki ışık şeridi. */
+.channel-list li::before {
+  content: ""; position: absolute; left: 0; top: 10px; bottom: 10px; width: 3px; border-radius: 0 3px 3px 0;
+  background: var(--ch); box-shadow: 0 0 10px 1px color-mix(in srgb, var(--ch) 75%, transparent);
+}
+.channel-row .badge { box-shadow: 0 0 14px -2px color-mix(in srgb, var(--ch) 65%, transparent); }
+/* Açık devre nabız gibi atar; hareket azaltma tercihinde durur. */
+.channel-list li[data-state="open"]::before { animation: ch-alarm 1.6s ease-in-out infinite; }
+@keyframes ch-alarm { 50% { box-shadow: 0 0 18px 4px color-mix(in srgb, var(--ch) 80%, transparent); } }
+@media (prefers-reduced-motion: reduce) { .channel-list li[data-state="open"]::before { animation: none; } }
