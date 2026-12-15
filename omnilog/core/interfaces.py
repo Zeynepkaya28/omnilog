@@ -38,8 +38,9 @@ class AnomalyDetector(ABC):
 
 
 class Notifier(ABC):
-    """Uyarı kanalı. Yeniden deneme/zaman aşımı/DLQ ``ChannelWorker`` tarafından sağlanır;
-    notifier yalnızca tek bir gönderim denemesinden sorumludur (Single Responsibility)."""
+    """Uyarı kanalı. Yalnızca tek bir gönderim denemesinden sorumludur (Single Responsibility);
+    zaman aşımı, yeniden deneme ve devre kesici ``notifiers/decorators.py`` içindeki aynı arayüzü
+    uygulayan katmanlarla dışarıdan eklenir (Decorator)."""
 
     @abstractmethod
     async def send(self, alert: AnomalyEvent) -> None: ...

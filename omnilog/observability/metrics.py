@@ -161,6 +161,8 @@ class OmniLogMetrics:
         self.alerts_suppressed = r.counter("omnilog_alerts_suppressed_total", "Cooldown ile susturulan uyarılar")
         self.alerts_unrouted = r.counter("omnilog_alerts_unrouted_total", "Hiçbir rotaya uymayan uyarılar")
         self.alert_retries = r.counter("omnilog_alert_retries_total", "Uyarı yeniden denemeleri")
+        self.circuit_state = r.gauge("omnilog_circuit_state", "Kanal devre kesici durumu (0 kapalı, 1 yarı açık, 2 açık)")
+        self.circuit_transitions = r.counter("omnilog_circuit_transitions_total", "Devre kesici durum geçişleri")
         self.dead_letters = r.counter("omnilog_dead_letters_total", "DLQ'ya düşen uyarılar")
         self.queue_depth = r.gauge("omnilog_ingest_queue_depth", "Ingest kuyruğundaki kayıt sayısı")
         self.queue_capacity = r.gauge("omnilog_ingest_queue_capacity", "Ingest kuyruğu kapasitesi")

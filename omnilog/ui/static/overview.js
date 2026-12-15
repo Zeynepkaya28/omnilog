@@ -61,11 +61,42 @@ function render(d) {
   barChart($("levels-chart"), lvlItems, { label: "Seviye dağılımı", unit: "olay", empty: "Henüz işlenmiş olay yok." });
   dataTable($("levels-table"), [{ label: "Seviye" }, { label: "Olay", num: true }], lvlItems.map((i) => [i.label, nf0.format(i.value)]));
 
+  renderChannels(d.channels || {});
+
   const drops = $("drops");
   clear(drops);
   const reasons = Object.entries(d.dropped_by_reason).sort((a, b) => b[1] - a[1]);
   if (!reasons.length) drops.append(el("p", { class: "subtle", text: "Düşürülen olay yok." }));
   else dataTable(drops, [{ label: "Neden" }, { label: "Olay", num: true }], reasons.map(([r, v]) => [r, nf0.format(v)]));
+}
+
+const CIRCUIT = {
+  closed: { cls: "ok", text: "Devre kapalı" },
+  half_open: { cls: "sev-WARNING", text: "Yarı açık · deneme" },
+  open: { cls: "fail", text: "Devre açık" },
+};
+
+function circuitNote(c) {
+  if (!c) return "devre kesici kapalı";
+  if (c.state === "open") return fmtDuration(c.retry_in) + " sonra tek deneme yapılacak";
+  if (c.state === "half_open") return "deneme gönderiminin sonucu bekleniyor";
+  return c.failures ? "art arda " + c.failures + "/" + c.failure_threshold + " hata" : "son gönderimler başarılı";
+}
+
+function renderChannels(channels) {
+  const box = $("channels");
+  clear(box);
+  const names = Object.keys(channels);
+  if (!names.length) box.append(el("li", { class: "subtle", text: "Tanımlı kanal yok." }));
+  for (const name of names) {
+    const ch = channels[name];
+    const c = ch.circuit;
+    const look = c ? CIRCUIT[c.state] || CIRCUIT.closed : { cls: "muted", text: "Devre kesici yok" };
+    box.append(el("li", null, el("div", { class: "channel-row" }, [
+      el("div", null, [el("div", { class: "step-name", text: name + " · " + ch.type }), el("div", { class: "subtle", text: circuitNote(c) + (ch.queued ? " · kuyrukta " + nf0.format(ch.queued) : "") })]),
+      el("span", { class: "badge " + look.cls, text: look.text }),
+    ])));
+  }
 }
 
 async function main() {

@@ -22,6 +22,7 @@ from omnilog.ingest.filetail import FileTailer
 from omnilog.ingest.service import IngestService
 from omnilog.ingest.syslog import SyslogServer
 from omnilog.notifiers import NOTIFIERS, AlertManager, ChannelWorker, DeadLetterQueue, NotifierContext, RetryPolicy
+from omnilog.notifiers.circuit import BreakerSettings
 from omnilog.notifiers.delivery import Sleep
 from omnilog.observability.activity import ActivityStore
 from omnilog.observability.metrics import OmniLogMetrics
@@ -92,10 +93,13 @@ class OmniLogApp:
         for name, options in alerts.channels.items():
             opts = dict(options)
             kind = str(opts.pop("type", name))
+            cb = alerts.circuit_breaker.for_channel(opts.pop("circuit_breaker", None))
+            breaker = BreakerSettings(cb.failure_threshold, cb.reset_seconds) if cb.enabled else None
             notifier = overrides.get(name) or NOTIFIERS.get(kind)(opts, nctx)
             worker = ChannelWorker(
                 name, notifier, policy, self.dlq, self.metrics,
                 queue_size=alerts.channel_queue_size, sleep=sleep, rng=rng, bus=self.bus,
+                breaker=breaker, clock=clock,
             )
             self.bus.subscribe(Topics.ALERT_ROUTED, worker.on_routed)
             self.channels[name] = worker
@@ -148,3 +152,4 @@ class OmniLogApp:
         if self._owns_http:
             await self.http.aclose()
         logger.info("OmniLog durdu")
+

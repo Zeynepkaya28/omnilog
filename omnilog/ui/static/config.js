@@ -33,6 +33,12 @@ function section(title, subtitle, body, wide) {
   ]);
 }
 
+const LAYER_NAMES = {
+  RetryingNotifier: "Yeniden deneme",
+  CircuitBreakerNotifier: "Devre kesici",
+  TimeoutNotifier: "Zaman aşımı",
+};
+
 async function load() {
   const { config, channels } = await api("/api/config");
   const root = $("config-body");
@@ -63,9 +69,17 @@ async function load() {
   const names = Object.keys(alerts.channels || {});
   if (!names.length) chBox.append(el("li", { class: "subtle", text: "Tanımlı kanal yok." }));
   for (const name of names) {
-    chBox.append(el("li", null, el("div", null, [el("div", { class: "step-name", text: name + " · " + (channels[name] || "?") }), kvChips(alerts.channels[name])])));
+    const ch = channels[name] || {};
+    const chain = (ch.layers || []).map((l) => LAYER_NAMES[l] || l).join(" → ");
+    chBox.append(el("li", null, el("div", null, [
+      el("div", { class: "step-name", text: name + " · " + (ch.type || "?") }),
+      chain ? el("div", { class: "subtle layer-chain", text: chain }) : null,
+      kvChips(alerts.channels[name]),
+    ])));
   }
-  root.append(section("Bildirim kanalları", "Gizli alanlar (token, parola, webhook adresi) karartılmıştır.", chBox));
+  const cb = alerts.circuit_breaker || {};
+  const cbNote = cb.enabled === false ? "devre kesici kapalı" : "devre kesici: " + (cb.failure_threshold ?? "?") + " hatada açılır, " + (cb.reset_seconds ?? "?") + " sn dinlenir";
+  root.append(section("Bildirim kanalları", "Katmanlar dıştan içe (Decorator) · " + cbNote + " · gizli alanlar karartılmıştır.", chBox));
 
   root.append(section("Ingest", null, kvChips(config.ingest), true));
 }

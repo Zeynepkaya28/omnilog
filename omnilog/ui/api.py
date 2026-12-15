@@ -157,6 +157,7 @@ def create_ui_router(app: OmniLogApp) -> APIRouter:
                 "rate_now": round(store.current_rate(), 2),
                 "queue": {"depth": depth, "capacity": cap},
                 "dead_letters": len(app.dlq),
+                "channels": {name: w.status() for name, w in app.channels.items()},
                 "streams": store.stream_count,
                 "totals": {
                     "received": m.events_received.total(),
@@ -209,7 +210,7 @@ def create_ui_router(app: OmniLogApp) -> APIRouter:
         return JSONResponse(
             {
                 "config": redact_config(data),
-                "channels": {name: type(w.notifier).__name__ for name, w in app.channels.items()},
+                "channels": {name: w.status() for name, w in app.channels.items()},
             }
         )
 

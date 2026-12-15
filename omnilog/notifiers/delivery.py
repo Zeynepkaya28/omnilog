@@ -2,7 +2,8 @@
 
 * Kendi sınırlı kuyruğu ve worker görevi vardır → yavaş/çöken bir kanal ne ingest hattını ne de
   diğer kanalları bloklar.
-* Üstel geri çekilmeli yeniden deneme (en fazla 5 deneme, jitter), deneme başına zaman aşımı.
+* Zaman aşımı, yeniden deneme ve devre kesici asıl kanalın etrafına giydirilen katmanlardır
+  (bkz. ``decorators.py`` ve ``circuit.py``); worker yalnızca katmanlanmış kanalı bir kez çağırır.
 * Başarısız ya da kuyruğa sığmayan uyarılar dead-letter kuyruğuna (bellek + isteğe bağlı JSONL) gider.
 """
 
@@ -12,8 +13,9 @@ import asyncio
 import json
 import logging
 import random
+import time
 from collections import deque
-from collections.abc import Awaitable, Callable
+from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from pathlib import Path
@@ -22,31 +24,30 @@ from typing import Any
 import httpx
 
 from omnilog.core.bus import EventBus, Topics
-from omnilog.core.interfaces import Notifier, NotifierError
+from omnilog.core.interfaces import Notifier
 from omnilog.core.models import AnomalyEvent
+from omnilog.notifiers.circuit import BreakerSettings, CircuitBreakerNotifier
+from omnilog.notifiers.decorators import (
+    DeliveryError,
+    RetryingNotifier,
+    RetryPolicy,
+    Sleep,
+    TimeoutNotifier,
+    is_retryable,
+    layers,
+)
 from omnilog.observability.metrics import OmniLogMetrics
 
 logger = logging.getLogger("omnilog.alerts")
-Sleep = Callable[[float], Awaitable[None]]
+CIRCUIT_LEVEL = {"closed": 0.0, "half_open": 1.0, "open": 2.0}
+
+__all__ = ["ChannelWorker", "DeadLetterQueue", "DeliveryResult", "RetryPolicy", "RoutedAlert", "Sleep", "build_delivery_stack"]
 
 
 @dataclass(frozen=True)
 class RoutedAlert:
     alert: AnomalyEvent
     channels: tuple[str, ...]
-
-
-@dataclass(frozen=True)
-class RetryPolicy:
-    max_attempts: int = 5
-    base_delay: float = 0.5
-    max_delay: float = 30.0
-    timeout: float = 10.0
-    jitter: bool = True
-
-    def backoff(self, attempt: int, rng: Callable[[], float] = random.random) -> float:
-        delay: float = min(self.max_delay, self.base_delay * (2.0 ** (attempt - 1)))
-        return delay * (0.5 + rng() / 2) if self.jitter else delay
 
 
 class DeadLetterQueue:
@@ -90,6 +91,25 @@ class DeliveryResult:
     error: str = ""
 
 
+def build_delivery_stack(
+    notifier: Notifier,
+    channel: str,
+    policy: RetryPolicy,
+    *,
+    breaker: BreakerSettings | None = None,
+    clock: Callable[[], float] = time.monotonic,
+    sleep: Sleep = asyncio.sleep,
+    rng: Callable[[], float] = random.random,
+    on_retry: Callable[[int, BaseException], None] | None = None,
+    on_transition: Callable[[str, str, str], None] | None = None,
+) -> Notifier:
+    """Retry( Devre kesici( Zaman aşımı( kanal ) ) ). ``breaker=None`` ise devre kesici katmanı atlanır."""
+    stack: Notifier = TimeoutNotifier(notifier, policy.timeout)
+    if breaker is not None:
+        stack = CircuitBreakerNotifier(stack, channel, breaker, clock=clock, on_transition=on_transition)
+    return RetryingNotifier(stack, policy, sleep=sleep, rng=rng, on_retry=on_retry)
+
+
 class ChannelWorker:
     def __init__(
         self,
@@ -103,15 +123,22 @@ class ChannelWorker:
         sleep: Sleep = asyncio.sleep,
         rng: Callable[[], float] = random.random,
         bus: EventBus | None = None,
+        breaker: BreakerSettings | None = None,
+        clock: Callable[[], float] = time.monotonic,
     ) -> None:
         self.name = name
-        self.notifier = notifier
+        self.notifier = notifier  # asıl kanal (Slack, webhook ...)
         self.policy = policy
         self.dlq = dlq
         self._metrics = metrics
-        self._sleep = sleep
-        self._rng = rng
         self._bus = bus
+        self.stack = build_delivery_stack(
+            notifier, name, policy, breaker=breaker, clock=clock, sleep=sleep, rng=rng,
+            on_retry=self._on_retry, on_transition=self._on_transition,
+        )
+        self.breaker = next((n for n in _walk(self.stack) if isinstance(n, CircuitBreakerNotifier)), None)
+        if self.breaker is not None:
+            metrics.circuit_state.set(0.0, channel=name)
         self.queue: asyncio.Queue[AnomalyEvent] = asyncio.Queue(maxsize=queue_size)
         self._task: asyncio.Task[None] | None = None
 
@@ -127,6 +154,17 @@ class ChannelWorker:
             self.dlq.put(self.name, alert, "kanal kuyruğu dolu", attempts=0)
             return False
         return True
+
+    def status(self) -> dict[str, Any]:
+        """Panel için kanal özeti: tür, katmanlar, devre durumu, kuyruk."""
+        info: dict[str, Any] = {
+            "type": type(self.notifier).__name__,
+            "layers": [type(n).__name__ for n in _walk(self.stack)],
+            "queued": self.queue.qsize(),
+        }
+        if self.breaker is not None:
+            info["circuit"] = self.breaker.snapshot()
+        return info
 
     async def start(self) -> None:
         if self._task is None:
@@ -145,7 +183,7 @@ class ChannelWorker:
         except asyncio.CancelledError:
             pass
         self._task = None
-        await self.notifier.aclose()
+        await self.stack.aclose()
 
     async def _run(self) -> None:
         while True:
@@ -158,28 +196,32 @@ class ChannelWorker:
                 self.queue.task_done()
 
     async def deliver(self, alert: AnomalyEvent) -> bool:
-        p = self.policy
-        last_error = ""
-        for attempt in range(1, p.max_attempts + 1):
-            try:
-                await asyncio.wait_for(self.notifier.send(alert), timeout=p.timeout)
-            except Exception as exc:
-                last_error = _describe(exc)
-                retryable = _is_retryable(exc)
-                logger.warning(
-                    "uyarı gönderilemedi",
-                    extra={"channel": self.name, "attempt": attempt, "error": last_error, "retryable": retryable},
-                )
-                if not retryable:
-                    return await self._fail(alert, last_error, attempt)
-                if attempt < p.max_attempts:
-                    self._metrics.alert_retries.inc(channel=self.name)
-                    await self._sleep(p.backoff(attempt, self._rng))
-                continue
-            self._metrics.alerts.inc(channel=self.name, status="sent")
-            await self._report(alert, "sent", attempt)
-            return True
-        return await self._fail(alert, last_error, p.max_attempts)
+        try:
+            await self.stack.send(alert)
+        except DeliveryError as exc:
+            error = _describe(exc.cause)
+            logger.warning(
+                "uyarı gönderilemedi",
+                extra={"channel": self.name, "attempt": exc.attempts, "error": error, "retryable": is_retryable(exc.cause)},
+            )
+            return await self._fail(alert, error, exc.attempts)
+        self._metrics.alerts.inc(channel=self.name, status="sent")
+        attempts = self.stack.last_attempts if isinstance(self.stack, RetryingNotifier) else 1
+        await self._report(alert, "sent", attempts)
+        return True
+
+    def _on_retry(self, attempt: int, exc: BaseException) -> None:
+        logger.warning(
+            "uyarı gönderilemedi, yeniden denenecek",
+            extra={"channel": self.name, "attempt": attempt, "error": _describe(exc)},
+        )
+        self._metrics.alert_retries.inc(channel=self.name)
+
+    def _on_transition(self, channel: str, old: str, new: str) -> None:
+        self._metrics.circuit_state.set(CIRCUIT_LEVEL[new], channel=channel)
+        self._metrics.circuit_transitions.inc(channel=channel, to=new)
+        log = logger.warning if new == "open" else logger.info
+        log("devre kesici durumu değişti", extra={"channel": channel, "from": old, "to": new})
 
     async def _fail(self, alert: AnomalyEvent, error: str, attempts: int) -> bool:
         self._metrics.alerts.inc(channel=self.name, status="failed")
@@ -194,11 +236,8 @@ class ChannelWorker:
             )
 
 
-
-def _is_retryable(exc: BaseException) -> bool:
-    if isinstance(exc, NotifierError):
-        return exc.retryable
-    return True  # zaman aşımı, ağ hataları, bilinmeyen hatalar
+def _walk(notifier: Notifier) -> list[Notifier]:
+    return list(layers(notifier))
 
 
 def _describe(exc: BaseException) -> str:

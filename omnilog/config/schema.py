@@ -10,7 +10,7 @@ from __future__ import annotations
 import re
 from typing import Any, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator, model_validator
 
 from omnilog.core.models import Severity
 
@@ -54,6 +54,26 @@ class RetryConfig(_Strict):
     jitter: bool = True
 
 
+class CircuitBreakerConfig(_Strict):
+    """Art arda ``failure_threshold`` yeniden denenebilir hatadan sonra kanal ``reset_seconds``
+    boyunca denenmez; ardından tek bir deneme gönderimi yapılır. Kanal bazında
+    ``circuit_breaker: false`` ya da ``circuit_breaker: {failure_threshold: 3}`` ile ezilebilir."""
+
+    enabled: bool = True
+    failure_threshold: int = Field(default=5, ge=1)
+    reset_seconds: float = Field(default=60.0, gt=0)
+
+    def for_channel(self, override: Any) -> CircuitBreakerConfig:
+        """Kanalın ``circuit_breaker`` alanını bu genel ayarın üstüne uygular."""
+        if override is None:
+            return self
+        if override is False:
+            return self.model_copy(update={"enabled": False})
+        if isinstance(override, dict):
+            return CircuitBreakerConfig.model_validate({**self.model_dump(), **override})
+        raise ValueError("circuit_breaker yalnızca false ya da sözlük olabilir")
+
+
 class DeadLetterConfig(_Strict):
     max_items: int = Field(default=1000, ge=1)
     path: str | None = None
@@ -64,8 +84,18 @@ class AlertsConfig(_Strict):
     routes: list[RouteConfig] = Field(default_factory=list)
     channels: dict[str, dict[str, Any]] = Field(default_factory=dict)
     retry: RetryConfig = Field(default_factory=RetryConfig)
+    circuit_breaker: CircuitBreakerConfig = Field(default_factory=CircuitBreakerConfig)
     dead_letter: DeadLetterConfig = Field(default_factory=DeadLetterConfig)
     channel_queue_size: int = Field(default=1000, ge=1)
+
+    @model_validator(mode="after")
+    def _channel_breakers_valid(self) -> AlertsConfig:
+        for name, options in self.channels.items():
+            try:
+                self.circuit_breaker.for_channel(options.get("circuit_breaker"))
+            except (ValueError, ValidationError) as exc:
+                raise ValueError(f"alerts.channels.{name}.circuit_breaker geçersiz: {exc}") from None
+        return self
 
     @model_validator(mode="after")
     def _routes_reference_channels(self) -> AlertsConfig:

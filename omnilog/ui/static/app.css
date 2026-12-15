@@ -528,3 +528,8 @@ body.sheet {
 @media (max-width: 900px) {
   .sheet .readout + .readout { padding-left: 0; border-left: 0; border-top: 1px solid var(--border); padding-top: 14px; }
 }
+
+/* Kanal durumu (Genel bakış) ve katman zinciri (Yapılandırma) */
+.channel-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.channel-row .badge { flex-shrink: 0; }
+.layer-chain { font: 12px var(--mono); margin-top: 2px; }

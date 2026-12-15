@@ -191,8 +191,15 @@ alerts:
     - { severity: WARNING,  channels: [slack] }
     - { severity: "*",      channels: [webhook] }   # isteğe bağlı: her şey
   retry: { max_attempts: 5, base_delay_seconds: 0.5, max_delay_seconds: 30, timeout_seconds: 10 }
+  circuit_breaker: { failure_threshold: 5, reset_seconds: 60 }   # enabled: false ile kapatılır
   dead_letter: { max_items: 1000, path: /var/lib/omnilog/dead-letters.jsonl }
 ```
+
+**Devre kesici:** Bir kanal art arda `failure_threshold` kez ulaşılamaz olursa (zaman aşımı, ağ
+hatası, 429/5xx) `reset_seconds` boyunca hiç denenmez; uyarılar doğrudan dead-letter kuyruğuna
+gider. Süre dolunca tek bir deneme yapılır, başarılıysa kanal normale döner. Kanal bazında
+değiştirmek için kanal ayarına `circuit_breaker: { failure_threshold: 2 }` ya da
+`circuit_breaker: false` eklenir. Durum panelde *Genel bakış → Bildirim kanalları* altında görünür.
 
 Webhook istekleri `X-OmniLog-Signature: sha256=HMAC(secret, "<timestamp>." + gövde)` ve
 `X-OmniLog-Timestamp` başlıklarını taşır. Alıcı tarafta doğrulama:

@@ -97,7 +97,13 @@ async def test_config_view_redacts_secrets(with_secrets: tuple[OmniLogApp, httpx
     data = r.json()
     hook = data["config"]["alerts"]["channels"]["hook"]
     assert hook == {"type": "webhook", "url": "https://receiver.test/…", "secret": REDACTED}
-    assert "ui" not in data["config"] and data["channels"] == {"hook": "WebhookNotifier"}
+    assert "ui" not in data["config"]
+    hook_status = data["channels"]["hook"]
+    assert hook_status["type"] == "WebhookNotifier"
+    assert hook_status["layers"] == ["RetryingNotifier", "CircuitBreakerNotifier", "TimeoutNotifier", "WebhookNotifier"]
+    assert hook_status["circuit"] == {"state": "closed", "failure_threshold": 5, "failures": 0}
+    overview = (await c.get("/api/overview")).json()
+    assert overview["channels"]["hook"]["circuit"]["state"] == "closed"
 
 
 def test_redact_config_edge_cases() -> None:

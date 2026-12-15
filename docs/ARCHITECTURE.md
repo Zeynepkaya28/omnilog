@@ -52,7 +52,7 @@ flowchart LR
     Pipeline -- log.processed / pipeline.error --> BUS
     BUS --> AM -- alert.routed --> BUS
     BUS --> W1 & W2 & W3
-    W1 & W2 & W3 -. 5 denemeden sonra .-> DLQ
+    W1 & W2 & W3 -. 5 deneme ya da devre açık .-> DLQ
     W1 & W2 & W3 -- alert.delivered --> BUS
     AM -- alert.suppressed --> BUS
     BUS --> ACT --> UI
@@ -75,9 +75,12 @@ flowchart LR
 5. **Anomali**: Dedektörler kaynak/servis başına sınırlı bellekli pencereler tutar ve
    `AnomalyEvent` üretir → `anomaly.detected`.
 6. **Uyarı**: `AlertManager` (tür+kaynak) bazında cooldown uygular, önem derecesine göre kanal seçer
-   ve `alert.routed` yayınlar. Her kanal kendi kuyruğu ve worker'ı olan bir abonedir; yeniden deneme
-   (üstel geri çekilme, en fazla 5), zaman aşımı ve DLQ kanal başına izoledir. Her teslim sonucu
-   `alert.delivered`, cooldown'a takılan uyarı `alert.suppressed` olarak yayınlanır.
+   ve `alert.routed` yayınlar. Her kanal kendi kuyruğu ve worker'ı olan bir abonedir. Asıl kanal
+   (Slack, e-posta, webhook) yalnızca tek bir gönderim dener; üstüne katmanlar giydirilir:
+   `Yeniden deneme( Devre kesici( Zaman aşımı( kanal ) ) )`. Yeniden deneme üstel geri çekilmelidir
+   (en fazla 5). Devre kesici art arda hatalardan sonra kanalı bir süre dinlendirir; o sırada uyarılar
+   denenmeden DLQ'ya gider. Her teslim sonucu `alert.delivered`, cooldown'a takılan uyarı
+   `alert.suppressed` olarak yayınlanır.
 7. **Panel**: `ActivityStore` de yalnızca bir abonedir: işlenmiş (maskelenmiş) son olayları,
    anomalilerin yaşam döngüsünü ve saniyelik hız serisini sınırlı bellekte tutar. Canlı akış
    istemcilerinin her birinin kendi sınırlı tamponu vardır; yavaş bir tarayıcı hattı yavaşlatamaz,
@@ -91,6 +94,8 @@ flowchart LR
 | Strategy | `parsers/*_parser.py`, `anomaly/*.py` | Aynı arayüz (`LogParser`, `AnomalyDetector`), değiştirilebilir algoritmalar |
 | Chain of Responsibility | `pipeline/chain.py` | Sırası YAML'dan gelen, birbirinden bağımsız adımlar |
 | Observer / Pub-Sub | `core/bus.py`, `notifiers/delivery.py` | Kanallar birbirinden habersiz aboneler; biri çökse diğerleri çalışır |
+| Decorator | `notifiers/decorators.py` | Zaman aşımı, yeniden deneme ve devre kesici aynı `Notifier` arayüzünü uygulayan katmanlar; kanal sınıfları bunlardan habersiz |
+| State | `notifiers/circuit.py` | Devre kesicinin kapalı / açık / yarı açık davranışı ayrı sınıflarda; geçişlere durumlar kendisi karar verir |
 | Composition Root | `app.py` | Tüm bağımlılıklar tek yerde kurulur; testlerde saat, rng, HTTP istemcisi enjekte edilir |
 
 ## Varsayımlar
@@ -119,3 +124,26 @@ flowchart LR
     seviyeleri olarak yorumlanır.
 11. **HTTP gövdesi**: `text/plain`/`text/csv`/NDJSON satır satır bölünür. Çok satırlı kayıtlar
     (stack trace) için JSON gövde kullanılmalıdır.
+
+## Kanal teslimatı: Decorator + State
+
+```mermaid
+stateDiagram-v2
+    [*] --> Kapalı
+    Kapalı --> Açık: art arda failure_threshold yeniden denenebilir hata
+    Açık --> YarıAçık: reset_seconds doldu (ilk gönderim deneme olur)
+    YarıAçık --> Kapalı: deneme başarılı (ya da 4xx: kanal ayakta)
+    YarıAçık --> Açık: deneme başarısız
+```
+
+* **Katman sırası sabittir** (`build_delivery_stack`). Zaman aşımı en içte olduğu için takılan istek
+  devre kesiciye hata olarak görünür. Devre kesici yeniden denemenin içinde olduğu için devre bir
+  uyarının denemeleri sırasında açılırsa kalan denemeler beklenmeden kesilir (`CircuitOpenError`
+  yeniden denenemez). Sırayı yapılandırmaya açmadım: yanlış sıra (ör. zaman aşımının yeniden
+  denemeyi sarması) sessizce yanlış davranış üretir.
+* **Ne sayılır?** Yalnızca yeniden denenebilir hatalar (zaman aşımı, ağ, 429, 5xx). HTTP 400 gibi
+  hatalar kanalın ayakta olduğunu gösterir, devreyi açmaz.
+* **Yarı açık durumda** tek bir deneme gönderimi yapılır; o sürerken gelen diğer uyarılar beklemeden
+  reddedilir. Kanal başına tek worker olduğu için bu normalde yaşanmaz, ama koruma vardır.
+* **Gözlem**: `omnilog_circuit_state{channel}` (0/1/2) ve `omnilog_circuit_transitions_total`
+  metrikleri; panelde Genel bakış → *Bildirim kanalları* ve Yapılandırma sayfasındaki katman zinciri.
