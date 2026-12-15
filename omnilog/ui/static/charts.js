@@ -30,6 +30,31 @@ const DY = -7;
 const lighter = (c, pct) => "color-mix(in srgb, " + c + ", #fff " + pct + "%)";
 const darker = (c, pct) => "color-mix(in srgb, " + c + ", #000 " + pct + "%)";
 const poly = (pts) => "M" + pts.map((p) => p[0].toFixed(1) + " " + p[1].toFixed(1)).join("L") + "Z";
+const uid = (p) => p + "-" + Math.random().toString(36).slice(2, 8);
+
+/** Doğrusal geçiş: stops = [[konum, renk, opaklık?], ...]. */
+function gradient(defs, id, [x1, y1, x2, y2], stops) {
+  const g = svg("linearGradient", { id, x1, y1, x2, y2 });
+  for (const [offset, color, opacity = 1] of stops) {
+    g.append(svg("stop", { offset }, { "stop-color": color, "stop-opacity": String(opacity) }));
+  }
+  defs.append(g);
+  return "url(#" + id + ")";
+}
+
+/** Yumuşak, bulanık gölge (yüzeye düşen). */
+function softShadow(defs, id, blur) {
+  const f = svg("filter", { id, x: "-20%", y: "-40%", width: "140%", height: "180%" });
+  f.append(svg("feGaussianBlur", { stdDeviation: blur }));
+  defs.append(f);
+  return "url(#" + id + ")";
+}
+
+/** Yüzeyin ışığa göre parlaklığı: ışık sol-üst-önden gelir. -1 (gölge) … 1 (tam ışık). */
+function lightOf(dx, dy) {
+  const len = Math.hypot(dx, dy) || 1;
+  return Math.max(-1, Math.min(1, (-dy / len) * 0.9 + 0.1));
+}
 
 /** Zaman serisi: points = [{t (sn), <key>: değer}], series = [{key, label, color}]. */
 export function lineChart(container, points, series, { height = 240, unit = "/sn" } = {}) {
@@ -62,7 +87,11 @@ export function lineChart(container, points, series, { height = 240, unit = "/sn
 
   // Kutu: arka duvar ızgarası, sol duvar bağlantıları ve zemin. Ön düzlemde yalnızca taban ekseni var.
   const base = y(0);
-  root.append(svg("path", { class: "floor", d: poly([[m.left, base], [m.left + DX, base + DY], [m.left + iw + DX, base + DY], [m.left + iw, base]]) }));
+  const floorFill = gradient(defs, uid("fl"), [0, 1, 0, 0], [[0, "var(--axis)", 0.35], [1, "var(--axis)", 0.05]]);
+  root.append(svg("path", { d: poly([[m.left, base], [m.left + DX, base + DY], [m.left + iw + DX, base + DY], [m.left + iw, base]]) }, { fill: floorFill }));
+  // Arka duvar: yukarı doğru kaybolan hafif bir yüzey, derinlik hissini verir.
+  const wallFill = gradient(defs, uid("wl"), [0, 1, 0, 0], [[0, "var(--axis)", 0.10], [1, "var(--axis)", 0]]);
+  root.append(svg("rect", { x: m.left + DX, y: m.top + DY, width: iw, height: ih }, { fill: wallFill }));
   for (let i = 0; i <= 4; i++) {
     const gy = y((max / 4) * i);
     root.append(svg("line", { class: "grid", x1: m.left + DX, x2: m.left + iw + DX, y1: gy + DY, y2: gy + DY }));
@@ -89,23 +118,30 @@ export function lineChart(container, points, series, { height = 240, unit = "/sn
 
   const ends = [];
   // Her seri arkaya uzanan bir şerit: arka kenar, aradaki yüzey (segment segment), sonra ön çizgi.
+  const ribbonShadow = softShadow(defs, uid("rs"), 4);
   for (const s of [...series].reverse()) {
     const front = points.map((p) => [x(p.t), y(p[s.key])]);
+    // Şeridin zemine/duvara düşen yumuşak gölgesi.
+    const shadowPath = front.map((p, i) => (i ? "L" : "M") + (p[0] + DX * 0.6).toFixed(1) + " " + (p[1] + 6).toFixed(1)).join("");
+    root.append(svg("path", { d: shadowPath, fill: "none", "stroke-width": 7, "stroke-linejoin": "round", filter: ribbonShadow }, { stroke: "#000", "stroke-opacity": "0.28" }));
     const ribbon = svg("g", { class: "ribbon" });
     for (let i = 1; i < front.length; i++) {
       const [ax, ay] = front[i - 1];
       const [bx, by] = front[i];
-      // Yükselen segmentin yüzü ışık alır, düşenin yüzü gölgede kalır.
-      const shade = by < ay ? lighter(s.color, 25) : darker(s.color, 25);
-      ribbon.append(svg("path", { d: poly([[ax, ay], [ax + DX, ay + DY], [bx + DX, by + DY], [bx, by]]) }, { fill: shade, "fill-opacity": "0.55" }));
+      // Yüzey ışığı segmentin eğimine göre sürekli değişir: yükselen yüz parlak, düşen yüz koyu.
+      const l = lightOf(bx - ax, by - ay);
+      const fill = l >= 0 ? lighter(s.color, Math.round(10 + l * 40)) : darker(s.color, Math.round(-l * 40));
+      // 0.4 px taşırma: komşu yüzler arasında ince dikiş çizgisi kalmasın.
+      ribbon.append(svg("path", { d: poly([[ax - 0.4, ay], [ax + DX - 0.4, ay + DY], [bx + DX + 0.4, by + DY], [bx + 0.4, by]]) }, { fill, "fill-opacity": "0.78" }));
     }
     const back = front.map((p, i) => (i ? "L" : "M") + (p[0] + DX).toFixed(1) + " " + (p[1] + DY).toFixed(1)).join("");
-    ribbon.append(svg("path", { d: back, fill: "none", "stroke-width": 1, "stroke-linejoin": "round" }, { stroke: lighter(s.color, 30), "stroke-opacity": "0.8" }));
+    ribbon.append(svg("path", { d: back, fill: "none", "stroke-width": 1, "stroke-linejoin": "round" }, { stroke: lighter(s.color, 55), "stroke-opacity": "0.9" }));
     root.append(ribbon);
   }
   for (const s of series) {
     const d = points.map((p, i) => (i ? "L" : "M") + x(p.t).toFixed(1) + " " + y(p[s.key]).toFixed(1)).join("");
-    root.append(svg("path", { d, fill: "none", "stroke-width": 2, "stroke-linejoin": "round", "stroke-linecap": "round" }, { stroke: s.color }));
+    root.append(svg("path", { d, fill: "none", "stroke-width": 2.25, "stroke-linejoin": "round", "stroke-linecap": "round" }, { stroke: lighter(s.color, 8) }));
+    root.append(svg("path", { d, fill: "none", "stroke-width": 0.75, "stroke-linejoin": "round", "stroke-linecap": "round", transform: "translate(0 -0.75)" }, { stroke: "#fff", "stroke-opacity": "0.45" }));
     const last = points[points.length - 1];
     ends.push({ s, y: y(last[s.key]), v: last[s.key] });
   }
@@ -176,8 +212,15 @@ export function barChart(container, items, { label, unit, empty, color = "var(--
   root.append(svg("path", { class: "floor", d: poly([[labelW, -DY], [labelW + DX, 0], [labelW + DX, height + DY], [labelW, height]]) }));
   root.append(svg("line", { class: "grid", x1: labelW + DX, x2: labelW + DX, y1: 0, y2: height + DY }));
   root.append(svg("line", { class: "axis", x1: labelW, x2: labelW, y1: -DY, y2: height }));
-  const topColor = lighter(color, 35);
-  const sideColor = darker(color, 28);
+  const defs = svg("defs");
+  root.prepend(defs);
+  // Malzeme: üstten gelen ışık; ön yüz yukarıdan aşağı koyulaşır, üst yüz en parlak, uç yüz gölgede.
+  const front = gradient(defs, uid("bf"), [0, 0, 0, 1], [[0, lighter(color, 22)], [0.45, color], [1, darker(color, 30)]]);
+  const topFace = gradient(defs, uid("bt"), [0, 0, 1, 0], [[0, lighter(color, 55)], [1, lighter(color, 30)]]);
+  const endFace = gradient(defs, uid("be"), [0, 0, 0, 1], [[0, darker(color, 18)], [1, darker(color, 45)]]);
+  const shade = softShadow(defs, uid("bs"), 3.2);
+  // Duvara yakın uçta hafif ortam gölgesi (ambient occlusion).
+  const occl = gradient(defs, uid("bo"), [0, 0, 1, 0], [[0, "#000", 0.28], [1, "#000", 0]]);
   items.forEach((item, idx) => {
     const cy = idx * row + row / 2 + 2 - DY;
     const name = svg("text", { x: labelW - 10, y: cy + 4, "text-anchor": "end", class: "bar-label" });
@@ -189,10 +232,16 @@ export function barChart(container, items, { label, unit, empty, color = "var(--
     const x1 = labelW + w;
     const bar = svg("g", { class: "bar" });
     if (w > 0) {
+      // Arka duvara düşen yumuşak gölge: çubuğun arkasında, biraz aşağıda.
+      root.append(svg("rect", { x: x0 + DX, y: top + DY + 5, width: w + 3, height: thick, rx: 3, filter: shade }, { fill: "#000", opacity: "0.32" }));
       bar.append(
-        svg("path", { d: poly([[x0, top], [x0 + DX, top + DY], [x1 + DX, top + DY], [x1, top]]) }, { fill: topColor }),
-        svg("path", { d: poly([[x1, top], [x1 + DX, top + DY], [x1 + DX, top + thick + DY], [x1, top + thick]]) }, { fill: sideColor }),
-        svg("rect", { x: x0, y: top, width: w, height: thick }, { fill: color }),
+        svg("path", { d: poly([[x0, top], [x0 + DX, top + DY], [x1 + DX, top + DY], [x1, top]]) }, { fill: topFace }),
+        svg("path", { d: poly([[x1, top], [x1 + DX, top + DY], [x1 + DX, top + thick + DY], [x1, top + thick]]) }, { fill: endFace }),
+        svg("rect", { x: x0, y: top, width: w, height: thick }, { fill: front }),
+        svg("rect", { x: x0, y: top, width: Math.min(w, 26), height: thick }, { fill: occl }),
+        // Kenar parlaması: ön-üst kenar ışığı yakalar.
+        svg("line", { x1: x0, y1: top + 0.5, x2: x1, y2: top + 0.5, "stroke-width": 1 }, { stroke: "#fff", "stroke-opacity": "0.45" }),
+        svg("line", { x1: x1 + 0.5, y1: top, x2: x1 + DX + 0.5, y2: top + DY, "stroke-width": 1 }, { stroke: "#fff", "stroke-opacity": "0.3" }),
       );
     }
     const val = svg("text", { x: x1 + (w > 0 ? DX : 0) + 8, y: cy + 4 });
