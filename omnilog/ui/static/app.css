@@ -620,3 +620,35 @@ body[data-module="config"] { --tglow: #475bd8; }
 }
 /* Kartın sağındaki kuyruk göstergesiyle arasındaki çizgi artık gerekmiyor. */
 .sheet .rate-readout + .readout { border-left: 0; }
+
+/* Yapılandırma: adım ve kanal kartları lacivert ışıkla parlar, numaralar ve gizli değerler ışık alır. */
+body[data-module="config"] .steps li {
+  border-color: color-mix(in srgb, var(--tglow) 30%, var(--border)); border-radius: 12px;
+  background:
+    radial-gradient(360px 100px at 0% 0%, color-mix(in srgb, var(--tglow) 14%, transparent), transparent 70%),
+    var(--glass-card);
+  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.6) inset, 0 0 32px -12px color-mix(in srgb, var(--tglow) 50%, transparent);
+  -webkit-backdrop-filter: blur(9px); backdrop-filter: blur(9px);
+  transition: box-shadow 0.25s ease, border-color 0.25s ease;
+}
+:root[data-theme="dark"] body[data-module="config"] .steps li {
+  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.07) inset, 0 0 38px -10px color-mix(in srgb, var(--tglow) 70%, transparent);
+}
+body[data-module="config"] .steps li:hover {
+  border-color: color-mix(in srgb, var(--tglow) 55%, var(--border));
+  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.08) inset, 0 0 48px -8px color-mix(in srgb, var(--tglow) 75%, transparent);
+}
+body[data-module="config"] .steps.flow li::before {
+  color: var(--tglow);
+  text-shadow: 0 0 10px color-mix(in srgb, var(--tglow) 45%, transparent);
+}
+:root[data-theme="dark"] body[data-module="config"] .steps.flow li::before {
+  color: color-mix(in srgb, var(--tglow), #fff 30%);
+  text-shadow: 0 0 10px color-mix(in srgb, var(--tglow) 80%, transparent);
+}
+body[data-module="config"] .kv span { border-color: color-mix(in srgb, var(--tglow) 22%, var(--border)); }
+body[data-module="config"] .kv span.secret {
+  border-color: color-mix(in srgb, var(--status-warning) 45%, var(--border));
+  box-shadow: 0 0 12px -3px color-mix(in srgb, var(--status-warning) 60%, transparent);
+}
+body[data-module="config"] .layer-chain { color: color-mix(in srgb, var(--tglow), var(--text-primary) 45%); }
