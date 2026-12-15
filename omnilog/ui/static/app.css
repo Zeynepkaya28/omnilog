@@ -259,6 +259,7 @@ select, input {
 .chart text { fill: var(--text-secondary); font-size: 11px; font-family: var(--font); font-variant-numeric: tabular-nums; }
 .chart .end-label { fill: var(--text-primary); font-size: 12px; font-weight: 600; }
 .chart .grid { stroke: var(--grid); stroke-width: 1; }
+.chart .floor { fill: var(--grid); fill-opacity: 0.35; stroke: none; }
 .chart .axis { stroke: var(--axis); stroke-width: 1; }
 .chart .crosshair { stroke: var(--axis); stroke-width: 1; }
 .chart .bar { transition: opacity 0.15s; }

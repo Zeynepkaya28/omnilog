@@ -1,4 +1,8 @@
-/* Grafikler: tek eksen, 2px çizgiler, 4px yuvarlak veri uçları, ince ızgara, crosshair tooltip. */
+/* Grafikler: tek eksen, ince ızgara, crosshair tooltip.
+
+   3B görünüm eğik izdüşümle (oblique) verilir: ön yüz eksene göre birebir ölçülüdür, derinlik
+   yalnızca sabit bir (DX, DY) kaydırmasıdır. Perspektif yoktur; bu yüzden uzaktaki bir değer
+   olduğundan küçük görünmez ve çubuk boyları doğru okunur. */
 
 import { clear, el, fmtTime, hideTooltip, nf, nf0, showTooltip, svg } from "./core.js";
 
@@ -20,11 +24,18 @@ export function renderLegend(container, series) {
 
 const hoverState = new WeakMap();
 
+// Derinlik: sağa ve yukarı doğru kaydırma (px).
+const DX = 9;
+const DY = -7;
+const lighter = (c, pct) => "color-mix(in srgb, " + c + ", #fff " + pct + "%)";
+const darker = (c, pct) => "color-mix(in srgb, " + c + ", #000 " + pct + "%)";
+const poly = (pts) => "M" + pts.map((p) => p[0].toFixed(1) + " " + p[1].toFixed(1)).join("L") + "Z";
+
 /** Zaman serisi: points = [{t (sn), <key>: değer}], series = [{key, label, color}]. */
 export function lineChart(container, points, series, { height = 240, unit = "/sn" } = {}) {
   clear(container);
   const width = Math.max(container.clientWidth, 320);
-  const m = { top: 12, right: 104, bottom: 26, left: 48 };
+  const m = { top: 12 - DY, right: 104 + DX, bottom: 26, left: 48 };
   const iw = width - m.left - m.right;
   const ih = height - m.top - m.bottom;
   if (points.length < 2) {
@@ -49,13 +60,19 @@ export function lineChart(container, points, series, { height = 240, unit = "/sn
   defs.append(grad);
   root.append(defs);
 
+  // Kutu: arka duvar ızgarası, sol duvar bağlantıları ve zemin. Ön düzlemde yalnızca taban ekseni var.
+  const base = y(0);
+  root.append(svg("path", { class: "floor", d: poly([[m.left, base], [m.left + DX, base + DY], [m.left + iw + DX, base + DY], [m.left + iw, base]]) }));
   for (let i = 0; i <= 4; i++) {
     const gy = y((max / 4) * i);
-    root.append(svg("line", { class: i === 0 ? "axis" : "grid", x1: m.left, x2: m.left + iw, y1: gy, y2: gy }));
+    root.append(svg("line", { class: "grid", x1: m.left + DX, x2: m.left + iw + DX, y1: gy + DY, y2: gy + DY }));
+    root.append(svg("line", { class: "grid", x1: m.left, x2: m.left + DX, y1: gy, y2: gy + DY }));
     const label = svg("text", { x: m.left - 8, y: gy + 4, "text-anchor": "end" });
     label.textContent = nf.format((max / 4) * i);
     root.append(label);
   }
+  root.append(svg("line", { class: "grid", x1: m.left + DX, x2: m.left + DX, y1: m.top + DY, y2: base + DY }));
+  root.append(svg("line", { class: "axis", x1: m.left, x2: m.left + iw, y1: base, y2: base }));
   const now = Date.now() / 1000;
   for (const frac of [0, 0.5, 1]) {
     const t = t0 + span * frac;
@@ -71,6 +88,21 @@ export function lineChart(container, points, series, { height = 240, unit = "/sn
   root.append(svg("path", { d: area, fill: "url(#" + gid + ")", stroke: "none" }));
 
   const ends = [];
+  // Her seri arkaya uzanan bir şerit: arka kenar, aradaki yüzey (segment segment), sonra ön çizgi.
+  for (const s of [...series].reverse()) {
+    const front = points.map((p) => [x(p.t), y(p[s.key])]);
+    const ribbon = svg("g", { class: "ribbon" });
+    for (let i = 1; i < front.length; i++) {
+      const [ax, ay] = front[i - 1];
+      const [bx, by] = front[i];
+      // Yükselen segmentin yüzü ışık alır, düşenin yüzü gölgede kalır.
+      const shade = by < ay ? lighter(s.color, 25) : darker(s.color, 25);
+      ribbon.append(svg("path", { d: poly([[ax, ay], [ax + DX, ay + DY], [bx + DX, by + DY], [bx, by]]) }, { fill: shade, "fill-opacity": "0.55" }));
+    }
+    const back = front.map((p, i) => (i ? "L" : "M") + (p[0] + DX).toFixed(1) + " " + (p[1] + DY).toFixed(1)).join("");
+    ribbon.append(svg("path", { d: back, fill: "none", "stroke-width": 1, "stroke-linejoin": "round" }, { stroke: lighter(s.color, 30), "stroke-opacity": "0.8" }));
+    root.append(ribbon);
+  }
   for (const s of series) {
     const d = points.map((p, i) => (i ? "L" : "M") + x(p.t).toFixed(1) + " " + y(p[s.key]).toFixed(1)).join("");
     root.append(svg("path", { d, fill: "none", "stroke-width": 2, "stroke-linejoin": "round", "stroke-linecap": "round" }, { stroke: s.color }));
@@ -80,7 +112,7 @@ export function lineChart(container, points, series, { height = 240, unit = "/sn
   ends.sort((a, b) => a.y - b.y);
   for (let i = 1; i < ends.length; i++) if (ends[i].y - ends[i - 1].y < 15) ends[i].y = ends[i - 1].y + 15;
   for (const e of ends) {
-    const t = svg("text", { class: "end-label", x: m.left + iw + 8, y: e.y + 4 });
+    const t = svg("text", { class: "end-label", x: m.left + iw + DX + 8, y: e.y + 4 });
     t.textContent = e.s.label + " " + nf.format(e.v);
     root.append(t);
   }
@@ -123,7 +155,7 @@ export function lineChart(container, points, series, { height = 240, unit = "/sn
   if (hover) onMove(hover);
 }
 
-/** Yatay çubuklar; tek renk, taban düz, veri ucu 4px yuvarlak. */
+/** Yatay 3B çubuklar (prizma): ön yüz değeri birebir gösterir; üst ve uç yüz yalnızca derinliktir. */
 export function barChart(container, items, { label, unit, empty, color = "var(--accent)" }) {
   clear(container);
   if (!items.length || items.every((i) => !i.value)) {
@@ -131,30 +163,41 @@ export function barChart(container, items, { label, unit, empty, color = "var(--
     return;
   }
   const width = Math.max(container.clientWidth, 280);
-  const row = 30;
+  const row = 32;
   const thick = 16;
   const labelW = Math.min(150, Math.round(width * 0.32));
   const valueW = 64;
-  const iw = width - labelW - valueW - 8;
-  const height = items.length * row + 4;
+  const iw = width - labelW - valueW - 8 - DX;
+  const height = items.length * row + 4 - DY;
   const max = Math.max(...items.map((i) => i.value), 1);
   const total = items.reduce((a, i) => a + i.value, 0);
   const root = svg("svg", { viewBox: "0 0 " + width + " " + height, height, role: "img", "aria-label": label });
-  root.append(svg("line", { class: "axis", x1: labelW, x2: labelW, y1: 0, y2: height }));
+  // Arka duvar ve sol duvar: çubukların "durduğu" yüzey.
+  root.append(svg("path", { class: "floor", d: poly([[labelW, -DY], [labelW + DX, 0], [labelW + DX, height + DY], [labelW, height]]) }));
+  root.append(svg("line", { class: "grid", x1: labelW + DX, x2: labelW + DX, y1: 0, y2: height + DY }));
+  root.append(svg("line", { class: "axis", x1: labelW, x2: labelW, y1: -DY, y2: height }));
+  const topColor = lighter(color, 35);
+  const sideColor = darker(color, 28);
   items.forEach((item, idx) => {
-    const cy = idx * row + row / 2 + 2;
+    const cy = idx * row + row / 2 + 2 - DY;
     const name = svg("text", { x: labelW - 10, y: cy + 4, "text-anchor": "end", class: "bar-label" });
     name.textContent = item.label.length > 20 ? item.label.slice(0, 19) + "…" : item.label;
     root.append(name);
     const w = Math.max((item.value / max) * iw, item.value ? 2 : 0);
     const top = cy - thick / 2;
-    const r = Math.min(4, w);
-    const d = "M" + labelW + " " + top + "H" + (labelW + w - r) + "Q" + (labelW + w) + " " + top + " " + (labelW + w) + " " + (top + r) +
-      "V" + (top + thick - r) + "Q" + (labelW + w) + " " + (top + thick) + " " + (labelW + w - r) + " " + (top + thick) + "H" + labelW + "Z";
-    const bar = svg("path", { d, class: "bar" }, { fill: color });
-    const val = svg("text", { x: labelW + w + 8, y: cy + 4 });
+    const x0 = labelW;
+    const x1 = labelW + w;
+    const bar = svg("g", { class: "bar" });
+    if (w > 0) {
+      bar.append(
+        svg("path", { d: poly([[x0, top], [x0 + DX, top + DY], [x1 + DX, top + DY], [x1, top]]) }, { fill: topColor }),
+        svg("path", { d: poly([[x1, top], [x1 + DX, top + DY], [x1 + DX, top + thick + DY], [x1, top + thick]]) }, { fill: sideColor }),
+        svg("rect", { x: x0, y: top, width: w, height: thick }, { fill: color }),
+      );
+    }
+    const val = svg("text", { x: x1 + (w > 0 ? DX : 0) + 8, y: cy + 4 });
     val.textContent = nf0.format(item.value);
-    const hit = svg("rect", { x: 0, y: idx * row + 2, width, height: row, fill: "transparent" });
+    const hit = svg("rect", { x: 0, y: idx * row + 2 - DY, width, height: row, fill: "transparent" });
     hit.addEventListener("pointermove", (ev) => {
       bar.classList.add("hover");
       const pct = total ? " (%" + nf.format((item.value / total) * 100) + ")" : "";
