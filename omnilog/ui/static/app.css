@@ -25,8 +25,8 @@
   --critical-text: #b42324;
   --glass-tint: rgba(255, 255, 255, 0.58);
   --bar-tint: rgba(255, 255, 255, 0.28);
-  --glass-card: rgba(255, 255, 255, 0.55);
-  --module-card: rgba(255, 255, 255, 0.24);
+  --glass-card: rgba(255, 255, 255, 0.38);
+  --module-card: rgba(255, 255, 255, 0.14);
   --glass-edge: rgba(255, 255, 255, 0.9);
   --glass-shadow: 0 12px 34px rgba(17, 40, 80, 0.10), 0 1px 0 rgba(255, 255, 255, 0.7) inset;
   --card-shadow: 0 1px 2px rgba(17, 40, 80, 0.05), 0 8px 24px rgba(17, 40, 80, 0.05);
@@ -58,8 +58,8 @@
   --critical-text: #f07879;
   --glass-tint: rgba(22, 27, 38, 0.55);
   --bar-tint: rgba(22, 27, 38, 0.26);
-  --glass-card: rgba(20, 24, 33, 0.55);
-  --module-card: rgba(20, 24, 33, 0.22);
+  --glass-card: rgba(20, 24, 33, 0.38);
+  --module-card: rgba(20, 24, 33, 0.12);
   --glass-edge: rgba(255, 255, 255, 0.12);
   --glass-shadow: 0 12px 34px rgba(0, 0, 0, 0.5), 0 1px 0 rgba(255, 255, 255, 0.07) inset;
   --card-shadow: 0 1px 2px rgba(0, 0, 0, 0.3), 0 10px 30px rgba(0, 0, 0, 0.25);
@@ -190,7 +190,7 @@ select, input {
 .card, .tile, .glass-card {
   position: relative; background: var(--glass-card); border: 1px solid var(--glass-edge); border-radius: var(--radius);
   box-shadow: 0 1px 0 var(--glass-edge) inset, 0 10px 30px rgba(17, 40, 80, 0.06);
-  -webkit-backdrop-filter: blur(18px) saturate(160%); backdrop-filter: blur(18px) saturate(160%);
+  -webkit-backdrop-filter: blur(9px) saturate(140%); backdrop-filter: blur(9px) saturate(140%);
 }
 :root[data-theme="dark"] .card, :root[data-theme="dark"] .tile, :root[data-theme="dark"] .glass-card {
   box-shadow: 0 1px 0 var(--glass-edge) inset, 0 10px 30px rgba(0, 0, 0, 0.35);
