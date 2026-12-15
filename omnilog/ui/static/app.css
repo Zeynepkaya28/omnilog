@@ -195,6 +195,15 @@ select, input {
 :root[data-theme="dark"] .card, :root[data-theme="dark"] .tile, :root[data-theme="dark"] .glass-card {
   box-shadow: 0 1px 0 var(--glass-edge) inset, 0 10px 30px rgba(0, 0, 0, 0.35);
 }
+/* Kartların arkasında yumuşak ışıma: suyun mavisi kartın kenarından dışarı sızar. */
+.card, .glass-card {
+  --glow: color-mix(in srgb, var(--accent) 30%, transparent);
+  box-shadow: 0 1px 0 var(--glass-edge) inset, 0 10px 30px rgba(17, 40, 80, 0.06), 0 0 52px -4px var(--glow);
+}
+:root[data-theme="dark"] .card, :root[data-theme="dark"] .glass-card {
+  --glow: color-mix(in srgb, var(--accent) 45%, transparent);
+  box-shadow: 0 1px 0 var(--glass-edge) inset, 0 10px 30px rgba(0, 0, 0, 0.35), 0 0 60px -4px var(--glow);
+}
 .card { padding: 18px 20px; margin-bottom: 16px; }
 .card-head { padding: 2px 0 12px; }
 .two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
@@ -401,12 +410,16 @@ a.reading:hover b { text-decoration: underline; text-underline-offset: 3px; }
   text-decoration: none; overflow: hidden; transition: transform 0.2s ease, box-shadow 0.2s ease;
 }
 /* Modül kartları diğer camlardan biraz daha saydam: arkadaki renk ışıması belirgin görünsün. */
-.module-card.glass-card { background: var(--module-card); }
+.module-card.glass-card { background: var(--module-card); --glow: color-mix(in srgb, var(--mod) 45%, transparent); }
+:root[data-theme="dark"] .module-card.glass-card { --glow: color-mix(in srgb, var(--mod) 65%, transparent); }
 .module-card::before {
   content: ""; position: absolute; inset: 0; pointer-events: none;
   background: radial-gradient(380px 160px at 100% 0%, color-mix(in srgb, var(--mod) 16%, transparent), transparent 70%);
 }
-.module-card:hover { transform: translateY(-3px); box-shadow: var(--glass-shadow), 0 22px 44px color-mix(in srgb, var(--mod) 20%, transparent); }
+.module-card.glass-card:hover {
+  transform: translateY(-3px);
+  box-shadow: var(--glass-shadow), 0 22px 44px color-mix(in srgb, var(--mod) 20%, transparent), 0 0 76px 0 var(--glow);
+}
 .module-icon {
   grid-row: span 2; width: 48px; height: 48px; border-radius: 15px; display: grid; place-items: center; flex: none; color: #fff;
   background: linear-gradient(135deg, var(--mod), var(--mod-2));
@@ -451,7 +464,7 @@ a.reading:hover b { text-decoration: underline; text-underline-offset: 3px; }
   .nav-label { transition: none; }
   tr.fresh td, .drawer, .conn[data-state="live"] .conn-dot { animation: none; }
   .meter-fill, .module-card, .module-arrow { transition: none; }
-  .module-card:hover { transform: none; }
+  .module-card.glass-card:hover { transform: none; }
 }
 @media (forced-colors: active) {
   .glassbar, .drawer, .glass-card { backdrop-filter: none; -webkit-backdrop-filter: none; background: Canvas; }
